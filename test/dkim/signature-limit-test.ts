@@ -185,3 +185,59 @@ describe('DKIM signature limit', () => {
         expect(grown, `heap grew by ${Math.round(grown / 1048576)} MB`).to.be.below(200 * 1024 * 1024);
     });
 });
+
+describe('DKIM verification with arcOnly', () => {
+    const sealed = async () => seal(Buffer.concat([await sign(message), message]), 'mx.sealer.example; dkim=pass header.d=example.com');
+
+    it('Should verify the ARC-Message-Signature and no DKIM-Signature', async () => {
+        const input = await sealed();
+
+        const resolver = zone();
+        const res = await dkimVerify(input, { resolver, arcOnly: true });
+
+        expect(res.results).to.deep.equal([]);
+        expect(resolver.calls.map(call => call.name)).to.deep.equal(['test._domainkey.sealer.example']);
+        expect(res.arc?.lastEntry?.messageSignature?.status.result).to.equal('pass');
+        // the From and Return-Path data are still collected
+        expect(res.headerFrom).to.deep.equal(['sender@example.com']);
+    });
+
+    it('Should give arc() the same result as the full verification', async () => {
+        const input = await sealed();
+
+        const full = await dkimVerify(input, { resolver: zone() });
+        const only = await dkimVerify(input, { resolver: zone(), arcOnly: true });
+
+        expect(full.results[0].status.result).to.equal('pass');
+        const fullArc = await arc(full.arc!, { resolver: zone() });
+        const onlyArc = await arc(only.arc!, { resolver: zone() });
+        expect(onlyArc.status.result).to.equal('pass');
+        expect(onlyArc).to.deep.equal(fullArc);
+    });
+
+    it('Should report a broken ARC-Message-Signature as before', async () => {
+        const input = Buffer.from((await sealed()).toString().replace('Subject: hello', 'Subject: changed'));
+
+        const full = await dkimVerify(input, { resolver: zone() });
+        const only = await dkimVerify(input, { resolver: zone(), arcOnly: true });
+
+        expect(only.arc?.lastEntry?.messageSignature?.status.result).to.equal('fail');
+        expect(await arc(only.arc!, { resolver: zone() })).to.deep.equal(await arc(full.arc!, { resolver: zone() }));
+    });
+
+    it('Should leave results empty for a message without signatures', async () => {
+        const resolver = zone();
+        const res = await dkimVerify(withJunk(30), { resolver, arcOnly: true });
+
+        expect(res.results).to.deep.equal([]);
+        expect(resolver.calls).to.deep.equal([]);
+        expect(res.arc?.chain).to.equal(false);
+    });
+
+    it('Should not change authenticate()', async () => {
+        const res = await authenticate(await sealed(), { ip: '192.0.2.1', mta: 'mx.example.net', disableBimi: true, resolver: zone() });
+
+        expect(res.dkim.results[0].status.result).to.equal('pass');
+        expect(res.arc && res.arc.status.result).to.equal('pass');
+    });
+});

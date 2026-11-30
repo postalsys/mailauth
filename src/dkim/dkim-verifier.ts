@@ -153,6 +153,7 @@ class DkimVerifier extends MessageParser {
     declare strict: boolean;
     declare rejectRsaSha1: boolean;
     declare maxSignatures: number;
+    declare arcOnly: boolean;
     // DKIM-Signature fields past maxSignatures, which are not verified
     declare excessSignatures: number;
     // the string of each signed header row, shared by the signatures that sign it
@@ -187,6 +188,9 @@ class DkimVerifier extends MessageParser {
 
         this.maxSignatures = getMaxSignatures(this.options.maxSignatures);
 
+        // verify the newest ARC-Message-Signature only, for callers that need the ARC chain and
+        // nothing else
+        this.arcOnly = !!this.options.arcOnly;
         this.excessSignatures = 0;
         this.headerLineStrings = new WeakMap();
 
@@ -242,7 +246,7 @@ class DkimVerifier extends MessageParser {
         // parsed. arc() uses it to decide whether a failed chain is sealed with cv=fail
         this.arc.latestCv = getHighestArcInstance(headers).latestCv;
 
-        const dkimSignatureRows = headers.parsed.filter(h => h.key === 'dkim-signature');
+        const dkimSignatureRows = this.arcOnly ? [] : headers.parsed.filter(h => h.key === 'dkim-signature');
 
         // Only the topmost (newest) signatures are verified. Those past the limit are not parsed
         // and get no key lookup, they are counted in a single result instead
@@ -965,7 +969,8 @@ class DkimVerifier extends MessageParser {
                 this.results.push({ status: { result: 'neutral', comment: `too many signatures, ${this.excessSignatures} not verified` } });
             }
 
-            if (!this.results.length) {
+            // with arcOnly no DKIM result is evaluated, so "message not signed" would be wrong
+            if (!this.results.length && !this.arcOnly) {
                 this.results.push({
                     status: {
                         result: 'none',

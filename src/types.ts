@@ -1382,6 +1382,13 @@ export interface DKIMVerifyOptions {
      * ARC-Message-Signature is always verified and does not count
      */
     maxSignatures?: number | undefined;
+
+    /**
+     * Verify only the newest ARC-Message-Signature, for the ARC validation, and leave the
+     * DKIM-Signature fields alone: they are not verified and no key is looked up for them.
+     * `results` is then empty, without the "message not signed" entry (default: false)
+     */
+    arcOnly?: boolean | undefined;
 }
 
 // ============================================================================
