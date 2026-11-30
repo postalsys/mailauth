@@ -42,6 +42,7 @@ export type * from './types.js';
  * @param {String} [opts.mta] MTA/MX hostname (defaults to os.hostname)
  * @param {Number} [opts.minBitLength=1024] Minimal allowed length of public keys. If DKIM/ARC key is smaller, then verification fails
  * @param {Boolean} [opts.rejectRsaSha1=false] If true then rsa-sha1 DKIM signatures get dkim=policy (weak-algorithm) as in strict mode (RFC 8301), the other checks stay lenient
+ * @param {Number} [opts.maxSignatures=20] How many DKIM-Signature fields are verified, the rest get a single neutral result
  * @param {Object} [opts.seal] ARC sealing options
  * @param {String} [opts.seal.signingDomain] ARC key domain name
  * @param {String} [opts.seal.selector] ARC key selector
@@ -76,6 +77,7 @@ const authenticate = async (input: MessageInput, opts?: AuthenticateOptions): Pr
         seal: opts.seal,
         minBitLength: opts.minBitLength,
         rejectRsaSha1: opts.rejectRsaSha1,
+        maxSignatures: opts.maxSignatures,
         strict: opts.strict
     });
 

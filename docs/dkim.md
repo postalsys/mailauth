@@ -13,6 +13,8 @@ const result = await dkimVerify(message, { strict: false });
 // result.results is an array of signature verification results
 ```
 
+At most `maxSignatures` (default 20) DKIM-Signature fields are verified, counted from the top of the header. The fields past the limit get one `neutral` result with the comment `"too many signatures, N not verified"`, which has a `status` and an `info` and no signature properties. With `arcOnly: true` no DKIM-Signature field is verified and `results` is empty, only the newest ARC-Message-Signature is verified for `arc()`.
+
 With `strict: true` the verification follows RFC 6376, RFC 8301 and RFC 8463 exactly. The default mode is lenient about weak and non-conforming signatures, and marks what it accepted in `status.warnings` (see [Warnings](#warnings)).
 
 ## Top-Level Result Object
@@ -21,7 +23,7 @@ With `strict: true` the verification follows RFC 6376, RFC 8301 and RFC 8463 exa
 | -------------- | --------------- | ---------------------------------------------------------------------------------------------------- |
 | `headerFrom`   | `string[]`      | Addresses from the From header, as full addr-specs. The mailboxes of a group (RFC 6854) are included |
 | `envelopeFrom` | `string\|false` | Email address from Return-Path header or sender option                                               |
-| `results`      | `object[]`      | Array of verification results for each DKIM signature                                                |
+| `results`      | `object[]`      | Array of verification results for each verified DKIM signature                                       |
 
 ## Signature Result Object
 
@@ -122,6 +124,7 @@ Common values for `status.comment`:
 | `"unknown algorithm"`, `"unknown canonicalization"` | Strict mode: the signature can not be processed                                                                                                                    |
 | `"DNS failure: {code}"`                             | DNS lookup failed with error code                                                                                                                                  |
 | `"message not signed"`                              | No DKIM-Signature headers found                                                                                                                                    |
+| `"too many signatures, {N} not verified"`           | The message has more DKIM-Signature fields than `maxSignatures` (default 20). One such result stands for the N fields past the limit, which are not verified       |
 
 ## Warnings
 

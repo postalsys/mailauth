@@ -66,6 +66,7 @@ describe('CLI argument handling', () => {
         let cases: [string, string[]][] = [
             ['report --max-lookups', ['report', '--max-lookups', 'abc', MESSAGE]],
             ['report --max-void-lookups', ['report', '--max-void-lookups', 'abc', MESSAGE]],
+            ['report --max-signatures', ['report', '--max-signatures', 'abc', MESSAGE]],
             ['spf --max-lookups', ['spf', '-f', 'user@example.com', '-i', '192.0.2.1', '-x', 'abc']],
             ['spf --max-void-lookups', ['spf', '-f', 'user@example.com', '-i', '192.0.2.1', '-z', 'abc']],
             ['sign --time', ['sign'].concat(signArgs, ['-t', 'abc', MESSAGE])],
@@ -80,6 +81,15 @@ describe('CLI argument handling', () => {
                 expect(err, args.join(' ')).to.be.an('error');
                 expect(err.code, args.join(' ')).to.equal(1);
                 expect(err.stderr, args.join(' ')).to.include('Not a number.');
+            });
+        }
+
+        for (let value of ['0', '-1', '1.5']) {
+            it(`should reject ${value} for report --max-signatures`, { timeout: 15000 }, async () => {
+                let err = await runCliExpectingError(['report', '--max-signatures', value, MESSAGE]);
+                expect(err).to.be.an('error');
+                expect(err.code).to.equal(1);
+                expect(err.stderr).to.include('Not a positive integer.');
             });
         }
 
@@ -203,6 +213,25 @@ describe('CLI argument handling', () => {
                 let rejected = await report(['--reject-rsa-sha1']);
                 expect(rejected.status.result).to.equal('policy');
                 expect(rejected.status.policy).to.deep.equal({ 'dkim-rules': 'weak-algorithm' });
+            } finally {
+                await fs.promises.rm(dir, { recursive: true, force: true });
+            }
+        });
+
+        it('should verify only as many signatures as --max-signatures allows', { timeout: 15000 }, async () => {
+            let dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'mailauth-cli-'));
+            try {
+                let signatures = Array.from({ length: 3 }, (_, i) => `DKIM-Signature: v=1; a=rsa-sha256; d=example.com; s=s${i}; h=from; bh=AAAA; b=AAAA\r\n`);
+                let messagePath = path.join(dir, 'message.eml');
+                let cachePath = path.join(dir, 'dns.json');
+                await fs.promises.writeFile(messagePath, Buffer.concat([Buffer.from(signatures.join('')), await fs.promises.readFile(MESSAGE)]));
+                await fs.promises.writeFile(cachePath, '{}');
+
+                let { stdout } = await runCli(['report', '-n', cachePath, '--max-signatures', '1', messagePath]);
+                let results = JSON.parse(stdout).dkim.results;
+                expect(results).to.have.lengthOf(2);
+                expect(results[0].selector).to.equal('s0');
+                expect(results[1].status).to.deep.include({ result: 'neutral', comment: 'too many signatures, 2 not verified' });
             } finally {
                 await fs.promises.rm(dir, { recursive: true, force: true });
             }

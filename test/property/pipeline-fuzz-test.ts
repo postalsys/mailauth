@@ -327,35 +327,44 @@ describe('Property: authenticate() against generated DNS zones and damaged messa
     for (let strict of [false, true]) {
         it(`settles with well-formed, stream-independent results${strict ? ' (strict)' : ''}`, () =>
             check(
-                fc.asyncProperty(messageInput, mutation, zone, fc.array(fc.nat(), { minLength: 1, maxLength: 4 }), async (input, m, z, cuts) => {
-                    let message = applyMutation(await buildMessage(input), m);
-                    let opts = { ip: '192.0.2.1', helo: `mx.${DOMAIN}`, sender: `user@${DOMAIN}`, mta: 'mx.example.net', strict };
+                fc.asyncProperty(
+                    messageInput,
+                    mutation,
+                    zone,
+                    fc.array(fc.nat(), { minLength: 1, maxLength: 4 }),
+                    fc.option(fc.integer({ min: 1, max: 3 }), { nil: undefined }),
+                    async (input, m, z, cuts, maxSignatures) => {
+                        let message = applyMutation(await buildMessage(input), m);
+                        let opts = { ip: '192.0.2.1', helo: `mx.${DOMAIN}`, sender: `user@${DOMAIN}`, mta: 'mx.example.net', strict, maxSignatures };
 
-                    let first = createResolver(z);
-                    let res: any = await withTimeLimit(authenticate(message, { ...opts, resolver: first.resolver }), 10000);
-                    expect(first.count()).to.be.at.most(MAX_QUERIES);
+                        let first = createResolver(z);
+                        let res: any = await withTimeLimit(authenticate(message, { ...opts, resolver: first.resolver }), 10000);
+                        expect(first.count()).to.be.at.most(MAX_QUERIES);
 
-                    for (let row of res.dkim.results) {
-                        expect(ALLOWED.dkim).to.include(row.status.result);
-                    }
-                    expect(ALLOWED.spf).to.include(res.spf.status.result);
-                    if (res.dmarc) {
-                        expect(ALLOWED.dmarc).to.include(res.dmarc.status.result);
-                    }
-                    if (res.arc) {
-                        expect(ALLOWED.arc).to.include(res.arc.status.result);
-                    }
-                    if (res.bimi) {
-                        expect(ALLOWED.bimi).to.include(res.bimi.status.result);
-                    }
-                    assertWellFormed(res.headers);
+                        // the verified signatures and at most one result for those past the limit
+                        expect(res.dkim.results.length).to.be.at.most((maxSignatures || 20) + 1);
+                        for (let row of res.dkim.results) {
+                            expect(ALLOWED.dkim).to.include(row.status.result);
+                        }
+                        expect(ALLOWED.spf).to.include(res.spf.status.result);
+                        if (res.dmarc) {
+                            expect(ALLOWED.dmarc).to.include(res.dmarc.status.result);
+                        }
+                        if (res.arc) {
+                            expect(ALLOWED.arc).to.include(res.arc.status.result);
+                        }
+                        if (res.bimi) {
+                            expect(ALLOWED.bimi).to.include(res.bimi.status.result);
+                        }
+                        assertWellFormed(res.headers);
 
-                    // the same message as a stream in arbitrary chunks gives the same answer
-                    let second = createResolver(z);
-                    let stream = Readable.from(chunkBuffer(message, cuts));
-                    let again: any = await withTimeLimit(authenticate(stream, { ...opts, resolver: second.resolver }), 10000);
-                    expect(summary(again)).to.equal(summary(res));
-                }),
+                        // the same message as a stream in arbitrary chunks gives the same answer
+                        let second = createResolver(z);
+                        let stream = Readable.from(chunkBuffer(message, cuts));
+                        let again: any = await withTimeLimit(authenticate(stream, { ...opts, resolver: second.resolver }), 10000);
+                        expect(summary(again)).to.equal(summary(res));
+                    }
+                ),
                 150
             ));
     }

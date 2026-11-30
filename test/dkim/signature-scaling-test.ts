@@ -33,7 +33,8 @@ describe('DKIM verification of messages with many signatures', { timeout: 120 * 
                             signatures(count, i => 100 + i, 'x-missing:x-missing:from') +
                             'From: a@example.com\r\n\r\n--b\r\n\r\nhi\r\n--b--\r\n'
                     ),
-                    { resolver }
+                    // every signature is verified, also past the default limit
+                    { resolver, maxSignatures: Number.MAX_SAFE_INTEGER }
                 ),
             1000
         );
@@ -44,7 +45,8 @@ describe('DKIM verification of messages with many signatures', { timeout: 120 * 
         let verify = (count: number) => {
             let message = Buffer.from(signatures(count, i => body.length - i) + 'From: a@example.com\r\n\r\n' + body);
             return async () => {
-                let res = await dkimVerify(message, { resolver });
+                // above the default limit of verified signatures
+                let res = await dkimVerify(message, { resolver, maxSignatures: count });
                 expect(res.results).to.have.length(count);
             };
         };

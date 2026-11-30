@@ -30,6 +30,15 @@ const numberArg = (value: string): number => {
     return num;
 };
 
+// A count that has to be a whole number of at least 1
+const positiveIntegerArg = (value: string): number => {
+    let num = numberArg(value);
+    if (!Number.isInteger(num) || num < 1) {
+        throw new InvalidArgumentError('Not a positive integer.');
+    }
+    return num;
+};
+
 // Repeating a single-value option is a mistake worth reporting instead of
 // silently keeping the last occurrence. Wraps whatever parser the option
 // already has (`.choices()` installs one) so its validation still runs.
@@ -122,6 +131,11 @@ export function run(argv: string[], opts: RunOptions): void {
         .option(
             '--reject-rsa-sha1',
             'Report rsa-sha1 DKIM signatures as dkim=policy and do not count them for DMARC, while keeping the other lenient defaults.'
+        )
+        .option(
+            '--max-signatures <number>',
+            'Maximum number of DKIM signatures to verify, counted from the top of the header. Defaults to 20.',
+            positiveIntegerArg
         )
         .option('--dkim2', 'Verify DKIM2 header fields as well (experimental, built against draft-ietf-dkim-dkim2-spec-09).')
         .option('-r, --rcpt-to <address>', 'Email address from a RCPT TO command, checked against the DKIM2 chain of custody. Can be repeated.', collect)

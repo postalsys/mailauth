@@ -61,6 +61,12 @@ export interface AuthenticateOptions {
     rejectRsaSha1?: boolean | undefined;
 
     /**
+     * How many DKIM-Signature fields are verified, counted from the top of the header
+     * (default: 20). See `DKIMVerifyOptions.maxSignatures`
+     */
+    maxSignatures?: number | undefined;
+
+    /**
      * Custom DNS resolver function
      */
     resolver?: DNSResolver | undefined;
@@ -1368,6 +1374,21 @@ export interface DKIMVerifyOptions {
      * (default: false). See `DKIMWarning` for what the default mode accepts
      */
     strict?: boolean | undefined;
+
+    /**
+     * How many DKIM-Signature fields are verified, counted from the top of the header
+     * (default: 20). The fields past the limit are not verified and get a single `neutral`
+     * result with the comment "too many signatures, N not verified". The newest
+     * ARC-Message-Signature is always verified and does not count
+     */
+    maxSignatures?: number | undefined;
+
+    /**
+     * Verify only the newest ARC-Message-Signature, for the ARC validation, and leave the
+     * DKIM-Signature fields alone: they are not verified and no key is looked up for them.
+     * `results` is then empty, without the "message not signed" entry (default: false)
+     */
+    arcOnly?: boolean | undefined;
 }
 
 // ============================================================================
