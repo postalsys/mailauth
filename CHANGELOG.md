@@ -1,5 +1,18 @@
 # Changelog
 
+## [8.2.0](https://github.com/postalsys/mailauth/compare/v8.1.0...v8.2.0) (2026-11-30)
+
+
+### Features
+
+* **dkim:** add arcOnly option to dkimVerify ([7e07282](https://github.com/postalsys/mailauth/commit/7e07282472788065bb09dcc68b1445df9c091b6d))
+
+
+### Bug Fixes
+
+* **dkim:** limit the number of signatures verified per message ([b7ee61a](https://github.com/postalsys/mailauth/commit/b7ee61adec820713e5f6fd1b5b433a4820146717))
+* **dkim:** limit the number of signatures verified per message ([1e00a30](https://github.com/postalsys/mailauth/commit/1e00a3048df34997de691eee6709b3401e410899))
+
 ## [8.1.0](https://github.com/postalsys/mailauth/compare/v8.0.6...v8.1.0) (2026-11-16)
 
 
