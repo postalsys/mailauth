@@ -139,12 +139,24 @@ const normalizeFieldList = (value: string | number | undefined): string[] =>
 // the body canonicalization of a c= value, 'simple' when it is not set (RFC 6376 section 3.5)
 const getBodyCanon = (canonicalization: string): string => (canonicalization.split('/')[1] || 'simple').toLowerCase().trim();
 
+// How many DKIM-Signature fields are verified per message by default. Each verified signature
+// keeps a canonicalized copy of the header fields it signs and may need a key lookup, and
+// nothing else limits how many signatures a message carries
+const DEFAULT_MAX_SIGNATURES = 20;
+
+const getMaxSignatures = (value: unknown): number => (typeof value === 'number' && Number.isInteger(value) && value >= 1 ? value : DEFAULT_MAX_SIGNATURES);
+
 class DkimVerifier extends MessageParser {
     declare options: DKIMVerifyOptions;
     declare resolver: DKIMVerifyOptions['resolver'];
     declare minBitLength: number | undefined;
     declare strict: boolean;
     declare rejectRsaSha1: boolean;
+    declare maxSignatures: number;
+    // DKIM-Signature fields past maxSignatures, which are not verified
+    declare excessSignatures: number;
+    // the string of each signed header row, shared by the signatures that sign it
+    declare headerLineStrings: WeakMap<HeaderRow, string>;
     declare curTime: Date;
     declare results: VerifyResult[];
     declare signatureHeaders: SignatureHeader[];
@@ -172,6 +184,11 @@ class DkimVerifier extends MessageParser {
 
         // RFC 8301 section 3.1 on its own, without the rest of the strict mode
         this.rejectRsaSha1 = this.strict || !!this.options.rejectRsaSha1;
+
+        this.maxSignatures = getMaxSignatures(this.options.maxSignatures);
+
+        this.excessSignatures = 0;
+        this.headerLineStrings = new WeakMap();
 
         this.curTime = getCurTime(this.options.curTime);
 
@@ -225,15 +242,19 @@ class DkimVerifier extends MessageParser {
         // parsed. arc() uses it to decide whether a failed chain is sealed with cv=fail
         this.arc.latestCv = getHighestArcInstance(headers).latestCv;
 
-        this.signatureHeaders = headers.parsed
-            .filter(h => h.key === 'dkim-signature')
-            .map(h => {
-                // RFC 6376 section 3.2: tag names are case-sensitive, so in the strict mode "D="
-                // is an unknown tag and not the d= tag
-                const value = parseDkimHeaders(h.line, { strict: this.strict }) as SignatureHeader;
-                value.type = 'DKIM';
-                return value;
-            });
+        const dkimSignatureRows = headers.parsed.filter(h => h.key === 'dkim-signature');
+
+        // Only the topmost (newest) signatures are verified. Those past the limit are not parsed
+        // and get no key lookup, they are counted in a single result instead
+        this.excessSignatures = Math.max(dkimSignatureRows.length - this.maxSignatures, 0);
+
+        this.signatureHeaders = dkimSignatureRows.slice(0, this.maxSignatures).map(h => {
+            // RFC 6376 section 3.2: tag names are case-sensitive, so in the strict mode "D="
+            // is an unknown tag and not the d= tag
+            const value = parseDkimHeaders(h.line, { strict: this.strict }) as SignatureHeader;
+            value.type = 'DKIM';
+            return value;
+        });
 
         let fromHeaders: Array<HeaderRow | string> = headers?.parsed?.filter(h => h.key === 'from');
         this.fromFields = fromHeaders.length;
@@ -643,7 +664,7 @@ class DkimVerifier extends MessageParser {
 
         let signingHeaders = {
             keys: signingHeaderLines.keys,
-            headers: signingHeaderLines.headers.map(l => l.line.toString()),
+            headers: signingHeaderLines.headers.map(l => this.headerLineString(l)),
             canonicalizedHeader: canonicalizedHeader.toString('base64')
         };
 
@@ -878,6 +899,17 @@ class DkimVerifier extends MessageParser {
         return Object.assign(this.baseResult(signatureHeader, signatureHeader.parsed?.c?.value), { status });
     }
 
+    // The string of a header row. Every signature that signs a header field lists it in its
+    // result, the string is made once and shared
+    headerLineString(row: HeaderRow): string {
+        let line = this.headerLineStrings.get(row);
+        if (line === undefined) {
+            line = row.line.toString();
+            this.headerLineStrings.set(row, line);
+        }
+        return line;
+    }
+
     override async finalChunk(): Promise<void> {
         try {
             if (!this.headers || (!this.bodyHashes.size && !this.signatureHeaders.some(signatureHeader => signatureHeader.invalid || signatureHeader.skip))) {
@@ -928,6 +960,11 @@ class DkimVerifier extends MessageParser {
                 }
             }
         } finally {
+            if (this.excessSignatures) {
+                // one result for every DKIM-Signature field past maxSignatures
+                this.results.push({ status: { result: 'neutral', comment: `too many signatures, ${this.excessSignatures} not verified` } });
+            }
+
             if (!this.results.length) {
                 this.results.push({
                     status: {

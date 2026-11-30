@@ -16,6 +16,7 @@ interface ReportArgv {
     maxVoidLookups?: number | undefined;
     strict?: boolean | undefined;
     rejectRsaSha1?: boolean | undefined;
+    maxSignatures?: number | undefined;
     dkim2?: boolean | undefined;
     rcptTo?: string[] | undefined;
 }
@@ -58,6 +59,10 @@ const cmd = async (argv: ReportArgv): Promise<void> => {
 
     if (typeof argv.maxLookups === 'number') {
         opts.maxResolveCount = argv.maxLookups;
+    }
+
+    if (typeof argv.maxSignatures === 'number') {
+        opts.maxSignatures = argv.maxSignatures;
     }
 
     if (typeof argv.maxVoidLookups === 'number') {

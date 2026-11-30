@@ -96,6 +96,7 @@ await authenticate(message [, options])
     - **mta** (`string`): Hostname of the server performing the authentication. Defaults to `os.hostname()`. Used as the authserv-id of the Authentication headers, so it should be a host name: an internationalized name is converted to A-labels, and a value that is not a valid token (for example one with a space or a semicolon) is written as a quoted string. With `strict` such a value throws an error with the code `EINVALIDAUTHSERVID` instead.
     - **minBitLength** (`number`): Minimum allowed bits for RSA public keys. Defaults to `1024`. Keys with fewer bits will fail validation.
     - **rejectRsaSha1** (`boolean`): If `true`, an rsa-sha1 DKIM signature gives `dkim=policy` with `policy.dkim-rules=weak-algorithm`, as in strict mode, and is not counted for DMARC. Every other check keeps the lenient default. It only affects verification. Defaults to `false`, and `strict` implies it.
+    - **maxSignatures** (`number`): How many DKIM-Signature fields are verified, counted from the top of the header. The fields past the limit are not verified and get a single `dkim=neutral` result with the comment `too many signatures, N not verified`. Defaults to `20`. See [DKIM Verification](#dkim-verification).
     - **disableArc** (`boolean`): If `true`, skips ARC checks.
     - **disableDmarc** (`boolean`): If `true`, skips DMARC checks, also disabling dependent checks like BIMI.
     - **disableBimi** (`boolean`): If `true`, skips BIMI checks.
@@ -312,6 +313,7 @@ const result = await dkimVerify(message [, options]);
     - **sender** (`string`): Envelope sender. Defaults to the `Return-Path` header.
     - **curTime** (`Date`): The time to check `t=` and `x=` against. Defaults to now.
     - **strict** (`boolean`): If `true`, follows RFC 6376, RFC 8301 and RFC 8463 exactly. Defaults to `false`. See [Strict mode](#strict-mode).
+    - **maxSignatures** (`number`): How many DKIM-Signature fields are verified, counted from the top of the header, which is where the newest signatures are. Defaults to `20`. Every verified signature keeps a canonicalized copy of the header fields it signs and may need a key lookup, and a message can carry any number of signatures, so the limit bounds the memory and DNS queries one message can cost. The fields past the limit are not parsed or verified, and add a single result with `status.result` `neutral` and `status.comment` `too many signatures, N not verified`. The newest ARC-Message-Signature is always verified and does not count. A value that is not a whole number of at least 1 is ignored.
 
 Whatever the mode, a signature that does not sign the From header is reported as `dkim=neutral (From field not signed)`, and a key record whose `h=` does not list the hash algorithm of the signature, or whose `s=` does not include `email`, is not used. A key record with `t=y` (testing) sets `status.testing`.
 
