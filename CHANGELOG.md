@@ -1,5 +1,12 @@
 # Changelog
 
+## [8.2.1](https://github.com/postalsys/mailauth/compare/v8.2.0...v8.2.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **deps:** update fast-xml-parser to 5.12.1 and refresh dependencies ([3aad865](https://github.com/postalsys/mailauth/commit/3aad86529bba644fa8d9c2ed47749453ed778dcb)), closes [#192](https://github.com/postalsys/mailauth/issues/192)
+
 ## [8.2.0](https://github.com/postalsys/mailauth/compare/v8.1.0...v8.2.0) (2026-11-30)
 
 
