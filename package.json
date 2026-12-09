@@ -110,34 +110,34 @@
         "@stryker-mutator/core": "10.1.1",
         "@types/chai": "5.2.3",
         "@types/node": "20.19.43",
-        "@yao-pkg/pkg": "6.25.0",
+        "@yao-pkg/pkg": "6.26.3",
         "c8": "12.0.0",
         "chai": "6.3.0",
         "esbuild": "0.28.2",
-        "eslint": "10.14.0",
-        "eslint-config-prettier": "10.1.8",
-        "fast-check": "4.10.2",
-        "globals": "17.14.0",
-        "js-yaml": "5.5.0",
+        "eslint": "10.16.0",
+        "eslint-config-prettier": "10.2.0",
+        "fast-check": "4.11.0",
+        "globals": "17.15.0",
+        "js-yaml": "5.5.1",
         "license-report": "6.8.6",
         "mbox-reader": "1.2.0",
-        "prettier": "3.9.10",
-        "resedit": "3.1.0",
+        "prettier": "3.10.2",
+        "resedit": "3.1.1",
         "tsx": "4.23.15",
         "typescript": "6.0.3",
-        "typescript-eslint": "8.72.2"
+        "typescript-eslint": "8.75.0"
     },
     "dependencies": {
         "@postalsys/vmc": "1.1.5",
         "commander": "14.0.3",
-        "fast-xml-parser": "5.12.0",
+        "fast-xml-parser": "5.12.1",
         "ipaddr.js": "2.5.0",
         "joi": "18.3.2",
-        "libmime": "5.6.4",
-        "nodemailer": "10.5.0",
+        "libmime": "5.6.5",
+        "nodemailer": "10.6.5",
         "punycode.js": "2.3.1",
-        "tldts": "7.4.19",
-        "undici": "7.30.2"
+        "tldts": "7.6.6",
+        "undici": "7.30.5"
     },
     "engines": {
         "node": ">=20.18.1"
@@ -162,6 +162,9 @@
         ]
     },
     "overrides": {
-        "qs": "6.16.0"
+        "qs": "6.17.1",
+        "glob": "14.0.8",
+        "minimatch": "11.0.12",
+        "tar": "8.1.5"
     }
 }

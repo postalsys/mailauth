@@ -117,7 +117,6 @@ const parser = new XMLParser({
     preserveOrder: true,
     // entities are decoded by decodeEntities(), the parser would leave some character references as is
     processEntities: false,
-    htmlEntities: false,
     parseTagValue: false,
     parseAttributeValue: false,
     trimValues: false,
