@@ -3,11 +3,13 @@
 // with an explicit `| undefined` so that a consumer compiling with
 // exactOptionalPropertyTypes can pass a value that may be undefined.
 
+import type { MxRecord } from 'node:dns';
 import type { Readable } from 'node:stream';
 /**
- * DNS resolver function type for custom DNS resolution
+ * DNS resolver function type for custom DNS resolution. MX queries resolve to
+ * `{ exchange, priority }` records, as `dns.promises.resolveMx()` returns them.
  */
-export type DNSResolver = (domain: string, rrtype: string) => Promise<string[][] | string[]>;
+export type DNSResolver = (domain: string, rrtype: string) => Promise<string[][] | string[] | MxRecord[]>;
 
 /**
  * Input types accepted by mailauth functions
