@@ -120,7 +120,7 @@
         "globals": "17.15.0",
         "js-yaml": "5.6.1",
         "license-report": "6.8.6",
-        "mbox-reader": "1.2.0",
+        "mbox-reader": "1.2.1",
         "prettier": "3.10.3",
         "resedit": "3.1.1",
         "tsx": "4.23.16",
