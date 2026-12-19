@@ -18,6 +18,11 @@ module.exports = {
         if (name === '@types/node') {
             return 'minor';
         }
+        // fast-check 5 needs Node.js 22.12, and the property tests run on every Node.js
+        // version of the CI matrix down to 20.18.1, so it stays on the 4.x line
+        if (name === 'fast-check') {
+            return 'minor';
+        }
         // typescript-eslint declares a peer range that excludes TypeScript 7
         if (name === 'typescript') {
             return 'minor';
