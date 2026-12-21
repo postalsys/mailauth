@@ -331,7 +331,8 @@ const lookup = async (data: BIMIOptions): Promise<BIMIResult | false> => {
     for (let d of bimiTags) {
         let txt;
         try {
-            txt = await resolver(d, 'TXT');
+            // a TXT query resolves to the character-strings of each record
+            txt = (await resolver(d, 'TXT')) as (string[] | string)[];
         } catch (err: any) {
             if (err.code === 'ENOTFOUND' || err.code === 'ENODATA') {
                 continue;

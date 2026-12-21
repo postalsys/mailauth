@@ -712,7 +712,8 @@ const getPublicKey = async (
         // can not have a record at all
         throw keyError('Invalid key record name', 'EBADNAME');
     }
-    let list = await resolver(lookupName, 'TXT');
+    // a TXT query resolves to the character-strings of each record
+    let list = (await resolver(lookupName, 'TXT')) as (string[] | string)[];
     // the record is parsed as it is, whitespace is only removed from p= (by the tag-list
     // parser), where base64string allows FWS anywhere (RFC 6376 section 3.6.1)
     let rr =

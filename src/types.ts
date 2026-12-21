@@ -5,9 +5,19 @@
 
 import type { Readable } from 'node:stream';
 /**
- * DNS resolver function type for custom DNS resolution
+ * An MX record as a DNS resolver returns it, the shape of `dns.promises.resolveMx()` results
  */
-export type DNSResolver = (domain: string, rrtype: string) => Promise<string[][] | string[]>;
+export interface DNSMxRecord {
+    exchange: string;
+    priority: number;
+}
+
+/**
+ * DNS resolver function type for custom DNS resolution, matching `dns.promises.resolve()`:
+ * TXT queries resolve to the character-strings of each record (`string[][]`), MX queries to
+ * `{ exchange, priority }` records and the other types used here (A, AAAA, PTR) to strings
+ */
+export type DNSResolver = (domain: string, rrtype: string) => Promise<string[][] | string[] | DNSMxRecord[]>;
 
 /**
  * Input types accepted by mailauth functions
