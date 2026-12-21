@@ -136,7 +136,7 @@
         "libmime": "5.6.5",
         "nodemailer": "10.6.8",
         "punycode.js": "2.3.1",
-        "tldts": "7.6.9",
+        "tldts": "7.6.10",
         "undici": "7.30.5"
     },
     "engines": {

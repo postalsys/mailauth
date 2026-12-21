@@ -57,7 +57,8 @@ const fetchRecords = async (name: string, resolver: DNSResolver): Promise<string
 
     let list;
     try {
-        list = await resolver(lookupName, 'TXT');
+        // a TXT query resolves to the character-strings of each record
+        list = (await resolver(lookupName, 'TXT')) as (string[] | string)[];
     } catch (err: any) {
         // section 14.5: a timeout is a TEMPERROR, an absent record is not
         if (NO_RECORD_CODES.has(err.code)) {

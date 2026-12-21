@@ -84,9 +84,20 @@ import { arc as arcDeep } from 'mailauth/lib/arc';
 import { dkim2Sign } from 'mailauth/lib/dkim2/sign';
 import { dkim2Verify } from 'mailauth/lib/dkim2/verify';
 import { Readable } from 'node:stream';
+import dns from 'node:dns';
 
 declare const message: Buffer;
 const resolver: DNSResolver = async (name, rr) => [[name + rr]];
+// a resolver built on node:dns, MX answers are records, as the SPF mx mechanism reads them
+const nodeResolver: DNSResolver = async (name, rr) => {
+    if (rr === 'MX') {
+        return dns.promises.resolveMx(name);
+    }
+    if (rr === 'TXT') {
+        return dns.promises.resolveTxt(name);
+    }
+    return dns.promises.resolve(name, rr === 'AAAA' ? 'AAAA' : 'A');
+};
 
 export async function run(): Promise<void> {
     const opts: AuthenticateOptions = { ip: '192.0.2.1', helo: 'mx.example.com', sender: 'a@example.com', mta: 'mx.example.net', resolver };
@@ -108,6 +119,7 @@ export async function run(): Promise<void> {
     verified.results.length;
     const spfResult: SPFResult = await spf({ sender: 'a@example.com', ip: '192.0.2.1', helo: 'mx.example.com', resolver });
     spfResult.header.length;
+    await spf({ sender: 'a@example.com', ip: '192.0.2.1', helo: 'mx.example.com', resolver: nodeResolver });
     await spfDeep({ sender: 'a@example.com', ip: '192.0.2.1', maxElapsedTime: 1000, strict: true });
     await dkimVerifyDeep(message);
     await dkimSignDeep(message, { signatureData: [] });
