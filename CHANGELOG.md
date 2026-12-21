@@ -1,5 +1,19 @@
 # Changelog
 
+## [8.2.2](https://github.com/postalsys/mailauth/compare/v8.2.1...v8.2.2) (2026-12-21)
+
+
+### Bug Fixes
+
+* **deps:** update @postalsys/vmc to 1.2.1 ([afe74b9](https://github.com/postalsys/mailauth/commit/afe74b92c1c2c79193010909d44bb29425a3185b))
+* **deps:** update @postalsys/vmc to 1.2.1 ([2ac4923](https://github.com/postalsys/mailauth/commit/2ac4923746edfc3650fc500f88c177a2e6fc8746))
+* **deps:** update tldts to 7.6.10 ([b2ad24b](https://github.com/postalsys/mailauth/commit/b2ad24bf9ddea497bb3292d85a3b21aa992890ee))
+* parse Received header fields in linear time, allow MX records in DNSResolver results ([68874cc](https://github.com/postalsys/mailauth/commit/68874cca288682d7744165e3802cac756c7a8ed5))
+* **received:** parse Received header fields in linear time ([a0591f4](https://github.com/postalsys/mailauth/commit/a0591f46bbcdfc8a942bfc84b272385eb5f99b7a))
+* **types:** allow MX records in DNSResolver results ([dbf33c6](https://github.com/postalsys/mailauth/commit/dbf33c65c3cdbf9884b0a22918eab0eeb5616de6))
+* update dependencies ([2157581](https://github.com/postalsys/mailauth/commit/215758171571a28fc75f9f4ef4b9de9bf678cea4))
+* update dependencies ([14eee9f](https://github.com/postalsys/mailauth/commit/14eee9f7384466cc8113716443160ea0398d5844))
+
 ## [8.2.1](https://github.com/postalsys/mailauth/compare/v8.2.0...v8.2.1) (2026-12-09)
 
 
