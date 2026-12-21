@@ -128,7 +128,7 @@
         "typescript-eslint": "8.76.0"
     },
     "dependencies": {
-        "@postalsys/vmc": "1.2.0",
+        "@postalsys/vmc": "1.2.1",
         "commander": "14.0.3",
         "fast-xml-parser": "5.12.1",
         "ipaddr.js": "2.5.0",
