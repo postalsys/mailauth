@@ -24,6 +24,72 @@ interface ReceivedToken {
 
 const TLS_COMMENT = /tls|cipher=|Google Transport Security/i;
 
+// the keywords of a Received header that start a clause of their own; '' is a lone comment
+const CLAUSE_KEYWORDS = new Set(['from', 'by', 'with', 'id', 'for', 'envelope-from', '']);
+
+// Appends the key and value of every word of a run to the value of head, and their comments to
+// its comment. The value of the last word is left out when it is empty, as folding the words
+// pairwise from the end of the list did. Empty comments are left out, the whitespace of a
+// comment is normalized later
+const foldRun = (head: ReceivedValue, run: ReceivedValue[]): void => {
+    let valueParts = [head.value, ...run.flatMap(word => [word.key, word.value])];
+    if (!run[run.length - 1].value) {
+        valueParts.pop();
+    }
+    head.value = valueParts.join(' ');
+    head.comment = [head.comment, ...run.map(word => word.comment)].filter(Boolean).join(' ');
+};
+
+// Folds every word that is not a clause keyword into the value and comment of the entry before
+// it, so "with ESMTPS (TLS) x y" keeps "x y" as part of the with clause. The first two entries
+// are never folded. A run of such words is collected and joined once: joining into a growing
+// string word by word, and deleting each word from the array, made a header with many words
+// cost quadratic time
+const mergeUnknownWords = (values: ReceivedValue[]): ReceivedValue[] => {
+    let merged: ReceivedValue[] = [];
+    let i = 0;
+    while (i < values.length) {
+        let head = values[i];
+        merged.push(head);
+        let end = i + 1;
+        if (i > 0 && head.key) {
+            while (end < values.length && !CLAUSE_KEYWORDS.has(values[end].key.toLowerCase())) {
+                end++;
+            }
+        }
+        if (end > i + 1) {
+            foldRun(head, values.slice(i + 1, end));
+        }
+        i = end;
+    }
+    return merged;
+};
+
+// A from clause can have more than one comment after it. Postfix writes the TCP-info comment
+// after the HELO name, and a HELO name with parentheses in it looks like a comment of its own,
+// as in "from x([192.0.2.1]) (unknown [198.51.100.7])". The comments are kept together, in
+// order, so that the TCP-info comment is always the last part. They are collected and joined
+// once, for the same reason as in mergeUnknownWords
+// a comment on its own that is not about TLS, which mergeComments adds to the from clause
+const isLoneComment = (val: ReceivedValue): boolean => !val.key && !val.value && !!val.comment && !TLS_COMMENT.test(val.comment);
+
+const mergeComments = (values: ReceivedValue[]): ReceivedValue[] => {
+    let merged: ReceivedValue[] = [];
+    for (let i = 0; i < values.length; i++) {
+        let val = values[i];
+        merged.push(val);
+        if (val.key.toLowerCase() !== 'from') {
+            continue;
+        }
+        let parts = [val.comment];
+        while (i + 1 < values.length && isLoneComment(values[i + 1])) {
+            parts.push(values[++i].comment);
+        }
+        val.comment = parts.join(' ');
+    }
+    return merged;
+};
+
 const parseReceived = (buf: Buffer | string): ReceivedChainEntry | false => {
     let header = (buf || '').toString();
 
@@ -161,34 +227,7 @@ const parseReceived = (buf: Buffer | string): ReceivedChainEntry | false => {
 
     let result: ReceivedChainEntry = {};
 
-    // join non key values into strings
-    for (let i = values.length - 1; i > 1; i--) {
-        let val = values[i];
-        let prev = values[i - 1];
-        let key = val.key.toLowerCase();
-        if (!['from', 'by', 'with', 'id', 'for', 'envelope-from', ''].includes(key) && prev.key) {
-            prev.value = [prev.value || []]
-                .concat(val.key || [])
-                .concat(val.value || [])
-                .join(' ');
-            prev.comment = [prev.comment || []].concat(val.comment || []).join(' ');
-            values.splice(i, 1);
-        }
-    }
-
-    // A from clause can have more than one comment after it. Postfix writes the TCP-info
-    // comment after the HELO name, and a HELO name with parentheses in it looks like a
-    // comment of its own, as in "from x([192.0.2.1]) (unknown [198.51.100.7])". The comments
-    // are kept together, in order, so that the TCP-info comment is always the last part
-    for (let i = 1; i < values.length; i++) {
-        let val = values[i];
-        let prev = values[i - 1];
-        if (!val.key && !val.value && val.comment && (prev.key || '').toLowerCase() === 'from' && !TLS_COMMENT.test(val.comment)) {
-            prev.comment = [prev.comment || []].concat(val.comment).join(' ');
-            values.splice(i, 1);
-            i--;
-        }
-    }
+    values = mergeComments(mergeUnknownWords(values));
 
     for (let val of values) {
         if (val.comment) {
@@ -226,8 +265,9 @@ const parseReceived = (buf: Buffer | string): ReceivedChainEntry | false => {
 // An address literal (RFC 5321 section 4.1.3), with an optional port after it as Exim writes
 // it. The content is checked with isIP separately
 const ADDRESS_LITERAL = /\[(?:IPv6:)?([^\]\s]+)\](?::\d+)?/gi;
-// "helo=" or "ehlo=" right before a literal, the client's own claim, not its address
-const HELO_PREFIX = /(?:^|[\s(;,])(?:helo|ehlo)=\s*$/i;
+// "helo=" or "ehlo=", and what may come right before it
+const HELO_EQUALS = /^(?:helo|ehlo)=$/i;
+const HELO_SEPARATOR = /[\s(;,]/;
 // a "helo=" or "ehlo=" anywhere in a comment, the HELO name as Exim writes it
 const HELO_KEYWORD = /(?:^|[\s(;,])(?:helo|ehlo)=/i;
 // a word of the Received header, anything up to whitespace or a special character
@@ -387,6 +427,19 @@ const getFromClause = (received: ReceivedChainEntry | false | null | undefined):
  * @param {Object} received Parsed Received header, the result of parseReceived()
  * @returns {String|false} IP address, without an "IPv6:" prefix, or false if none was found
  */
+// Whether "helo=" or "ehlo=" comes right before the address literal at index, whitespace
+// allowed in between: the literal is the client's own claim then, not its address. Only the
+// characters next to the literal are looked at, so a comment with many literals costs linear
+// time, not a scan of everything before each of them
+const followsHelo = (comment: string, index: number): boolean => {
+    let end = index;
+    while (end > 0 && /\s/.test(comment.charAt(end - 1))) {
+        end--;
+    }
+    let start = end - 5;
+    return start >= 0 && HELO_EQUALS.test(comment.slice(start, end)) && (start === 0 || HELO_SEPARATOR.test(comment.charAt(start - 1)));
+};
+
 const getClientAddress = (received: ReceivedChainEntry | false | null | undefined): string | false => {
     let clause = getFromClause(received);
     if (!clause) {
@@ -396,7 +449,7 @@ const getClientAddress = (received: ReceivedChainEntry | false | null | undefine
     let addresses = new Set<string>();
     for (let comment of clause.comments) {
         for (let match of comment.matchAll(ADDRESS_LITERAL)) {
-            if (!HELO_PREFIX.test(comment.substring(0, match.index)) && isIP(match[1])) {
+            if (!followsHelo(comment, match.index) && isIP(match[1])) {
                 addresses.add(match[1]);
             }
         }
