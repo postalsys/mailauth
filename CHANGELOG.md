@@ -1,5 +1,12 @@
 # Changelog
 
+## [8.2.3](https://github.com/postalsys/mailauth/compare/v8.2.2...v8.2.3) (2026-12-22)
+
+
+### Bug Fixes
+
+* **deps:** update nodemailer to 11.0.1 ([907e78a](https://github.com/postalsys/mailauth/commit/907e78a1513da55c4150830e4cfcbdcfe4baec8b))
+
 ## [8.2.2](https://github.com/postalsys/mailauth/compare/v8.2.1...v8.2.2) (2026-12-21)
 
 
