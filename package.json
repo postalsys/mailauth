@@ -134,7 +134,7 @@
         "ipaddr.js": "2.5.0",
         "joi": "18.3.2",
         "libmime": "5.6.5",
-        "nodemailer": "10.6.8",
+        "nodemailer": "11.0.1",
         "punycode.js": "2.3.1",
         "tldts": "7.6.10",
         "undici": "7.30.5"
