@@ -1,5 +1,16 @@
 # Changelog
 
+## [8.2.4](https://github.com/postalsys/mailauth/compare/v8.2.3...v8.2.4) (2026-12-26)
+
+
+### Bug Fixes
+
+* **deps:** update nodemailer to 11.3.0 and refresh dependencies ([14faaed](https://github.com/postalsys/mailauth/commit/14faaed032763c475234850279f82877c8629063))
+* **dkim:** read the envelope sender from the topmost Return-Path ([af41c3b](https://github.com/postalsys/mailauth/commit/af41c3b3851568bd312b958a7df741899bb0782b))
+* **dkim:** unfold only line breaks that are followed by whitespace ([9853163](https://github.com/postalsys/mailauth/commit/985316300d224b878ba104de50fb27809cde3621))
+* header canonicalization, Return-Path selection and SPF term handling ([29c4b99](https://github.com/postalsys/mailauth/commit/29c4b99eeb8ef284330ac17aecba26209626ed98))
+* **spf:** check and expand long terms in linear time ([9ab4d6b](https://github.com/postalsys/mailauth/commit/9ab4d6ba8ba16df44b20f5c381eb33ff27243b3d))
+
 ## [8.2.3](https://github.com/postalsys/mailauth/compare/v8.2.2...v8.2.3) (2026-12-22)
 
 
