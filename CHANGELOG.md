@@ -1,5 +1,12 @@
 # Changelog
 
+## [8.2.5](https://github.com/postalsys/mailauth/compare/v8.2.4...v8.2.5) (2026-12-26)
+
+
+### Bug Fixes
+
+* stop shipping a binary for Intel Macs ([b914d4a](https://github.com/postalsys/mailauth/commit/b914d4a11e6435549fde9f854e6e09528b3253e7))
+
 ## [8.2.4](https://github.com/postalsys/mailauth/compare/v8.2.3...v8.2.4) (2026-12-26)
 
 
