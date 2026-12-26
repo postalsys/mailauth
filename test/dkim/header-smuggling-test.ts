@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import { expect, config } from 'chai';
 import { Buffer } from 'node:buffer';
 import libmime from 'libmime';
-import { authenticate, dkimSign, dkimVerify } from '../../src/mailauth.js';
+import { authenticate, dkimSign, dkimVerify, sealMessage } from '../../src/mailauth.js';
 import { parseHeaders } from '../../src/tools.js';
 import { zoneResolver } from '../helpers/dns-zone.js';
 import { dkimTxtRecord, privateKey } from '../helpers/keys.js';
@@ -80,6 +80,72 @@ describe('DKIM header smuggling Tests', () => {
             expect(result.dkim.headers!.parsed[1].line.toString('binary')).to.include('evil@attacker.test');
             expect(result.dkim.results[0].status.result).to.equal('fail');
         });
+    });
+
+    describe('A signed line that is broken in two', () => {
+        // many parsers end the header value at a line break that is not a fold, so the two
+        // halves must not be joined back into the value that was signed
+        const message = 'From: billing@bank.test.example.com\r\nSubject: hello\r\n\r\nbody\r\n';
+        const breakLine = (str: string, after: string, lineBreak: string) => {
+            expect(str).to.include(after);
+            return str.replace(after, () => after + lineBreak);
+        };
+        const verify = (input: string, strict: boolean) =>
+            authenticate(Buffer.from(input), {
+                ip: '198.51.100.7',
+                helo: 'mail.attacker.test',
+                mta: 'mx.test',
+                sender: 'nobody@attacker.test',
+                resolver,
+                strict
+            }) as Promise<any>;
+
+        for (const strict of [false, true]) {
+            const mode = strict ? 'strict' : 'default';
+
+            for (const canonicalization of ['relaxed/relaxed', 'simple/simple']) {
+                it(`Should fail DKIM and DMARC for ${canonicalization} (${mode} mode)`, async () => {
+                    const { signatures } = await dkimSign(message, { ...signOptions, canonicalization });
+                    const signed = signatures + message;
+                    const intact = await verify(signed, strict);
+                    expect(intact.dkim.results[0].status.result).to.equal('pass');
+                    expect(intact.dmarc.status.result).to.equal('pass');
+
+                    for (const lineBreak of ['\r\n', '\n']) {
+                        const result = await verify(breakLine(signed, 'billing@bank.test', lineBreak), strict);
+                        expect(result.dkim.results[0].status.result).to.equal('fail');
+                        expect(result.dmarc.status.result).to.equal('fail');
+                    }
+
+                    // the DKIM-Signature field itself, also inside the b= value that is not hashed
+                    for (const after of [' d=exam', ' b=']) {
+                        const result = await verify(breakLine(signed, after, '\r\n'), strict);
+                        expect(result.dkim.results.map((entry: any) => entry.status.result)).to.not.include('pass');
+                    }
+
+                    // a fold is still only a fold
+                    const folded = await verify(signed.replace('Subject: ', 'Subject:\r\n '), strict);
+                    expect(folded.dkim.results[0].status.result).to.equal(canonicalization === 'relaxed/relaxed' ? 'pass' : 'fail');
+                });
+            }
+
+            it(`Should fail ARC (${mode} mode)`, async () => {
+                const seal = await sealMessage(message, {
+                    signingDomain: 'example.com',
+                    selector: 'test',
+                    privateKey: privateKey('private-rsa.pem'),
+                    authResults: 'mx.example.com; dmarc=pass header.from=bank.test.example.com',
+                    cv: 'none'
+                } as any);
+                const sealed = seal.toString() + message;
+                expect((await verify(sealed, strict)).arc.status.result).to.equal('pass');
+
+                for (const after of ['billing@bank.test', 'header.from=bank.test']) {
+                    const result = await verify(breakLine(sealed, after, '\r\n'), strict);
+                    expect(result.arc.status.result).to.equal('fail');
+                }
+            });
+        }
     });
 
     describe('A header whose colon sits on a folded continuation line', () => {

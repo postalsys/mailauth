@@ -42,6 +42,29 @@ describe('DKIM2 signing and verification', () => {
         expect(result.signatures[0].values.map((entry: any) => entry.group)).to.deep.equal([1, 1]);
     });
 
+    it('does not verify when a signed line is broken in two', async () => {
+        let signed = await signMessage(message(), originatorOptions());
+        let str = signed.toString('binary');
+        // a line break that is not a fold, in a signed field, in the tags of both DKIM2 fields and
+        // in a signature value, which is emptied before it is hashed
+        for (let search of [
+            /From: ../i,
+            /DKIM2-Signature: i=1; m/,
+            /Message-Instance: m=1; h/,
+            /rsa:rsa-sha256:(?:\s*[\w+/]){4}/,
+            /ed:ed25519-sha256:(?:\s*[\w+/]){4}/
+        ]) {
+            expect(str).to.match(search);
+            for (let lineBreak of ['\r\n', '\n']) {
+                let result = await verify(
+                    tamper(signed, search, (match: string) => match + lineBreak),
+                    envelope
+                );
+                expect(result.status.result, search.toString()).to.not.equal('pass');
+            }
+        }
+    });
+
     it('creates an m=1 Message-Instance and an i=1 DKIM2-Signature for a new message', async () => {
         let result = await dkim2Sign(message(), originatorOptions({ signTime: new Date('2026-10-10T10:00:00Z') }));
         expect(result.i).to.equal(1);

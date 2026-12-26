@@ -210,7 +210,7 @@ let limitedResolver = (
         // This is a lenient check to pass test suites and prevent obvious invalid queries
         try {
             // strict mode also accepts every name that follows the domain-spec rules of RFC 7208
-            if (!/^([\x20-\x2D\x2f-\x7e]+\.)+[a-z]+[a-z\-0-9]*$/i.test(domain) && !(options.strict && isValidTargetName(domain))) {
+            if (!/^([\x20-\x2D\x2f-\x7e]+\.)+[a-z][a-z\-0-9]*$/i.test(domain) && !(options.strict && isValidTargetName(domain))) {
                 throw new Error('Failed to validate domain');
             }
         } catch (err: any) {
