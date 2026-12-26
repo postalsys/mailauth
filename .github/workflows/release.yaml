@@ -15,8 +15,9 @@ jobs:
         runs-on: ubuntu-latest
         outputs:
             release_created: ${{ steps.release.outputs.release_created }}
+            tag_name: ${{ steps.release.outputs.tag_name }}
         steps:
-            - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+            - uses: googleapis/release-please-action@551209b7dd10cb61b2fbcdce28aa097d1e689759 # v5.0.3
               id: release
 
     publish:
@@ -34,3 +35,42 @@ jobs:
                   registry-url: 'https://registry.npmjs.org'
             - run: npm ci
             - run: npm publish --provenance --access public
+
+    # The release is a draft that nobody else sees until its binaries are built, signed and tested.
+    # When a job fails it stays one, and "Re-run failed jobs" continues it
+    binaries:
+        needs: release-please
+        if: ${{ needs.release-please.outputs.release_created }}
+        uses: ./.github/workflows/binaries.yml
+        permissions:
+            # uploading to the draft release
+            contents: write
+            # the identity Azure signs the Windows binary for
+            id-token: write
+        # Without this the secrets of the release-signing environment are empty in there
+        secrets: inherit
+        with:
+            sign: true
+            release: ${{ needs.release-please.outputs.tag_name }}
+
+    # Last, so that "latest" never names a version that is missing from npm or the downloads
+    publish-release:
+        needs: [release-please, publish, binaries]
+        if: ${{ needs.release-please.outputs.release_created }}
+        runs-on: ubuntu-24.04
+        timeout-minutes: 10
+        permissions:
+            contents: write
+        steps:
+            - name: Check the uploaded files and publish
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  GH_REPO: ${{ github.repository }}
+                  TAG: ${{ needs.release-please.outputs.tag_name }}
+              run: |
+                  gh release download "$TAG" --pattern hashes.txt
+                  sed -n 's/^SHA2-256(\(.*\))= \([0-9a-f]*\)$/\1 sha256:\2/p' hashes.txt | sort >signed.txt
+                  gh release view "$TAG" --json assets --jq '.assets[] | select(.name != "hashes.txt") | "\(.name) \(.digest)"' | sort >uploaded.txt
+                  [ -s signed.txt ]
+                  diff signed.txt uploaded.txt || { echo "::error::The files on the release are not the ones in hashes.txt"; exit 1; }
+                  gh release edit "$TAG" --draft=false --latest

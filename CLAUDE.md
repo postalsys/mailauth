@@ -93,3 +93,5 @@ All protocol functions accept an optional `resolver` parameter (async function m
 ## Releases
 
 Version numbers, changelogs, and releases are managed automatically by release-please via GitHub Actions. Do not manually edit `package.json` version, `CHANGELOG.md`, or release-related files. The `prepare` script builds `dist/` before publish; build output is never committed.
+
+Merging the release PR is the only manual step. `.github/workflows/binaries.yml` builds, signs and tests the CLI binaries and uploads them to the draft release, which is published last. Apart from `check-binary.sh`, the scripts in `.github/release/` are the same files in EmailEngine, mailauth and pubface, so change them together.
