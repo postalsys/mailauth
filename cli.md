@@ -29,9 +29,8 @@ mailauth provides a command-line utility for email authentication, complementing
 
 Install the mailauth CLI by downloading the appropriate package for your platform or via npm:
 
-- **MacOS:**
-    - [Intel processors](https://github.com/postalsys/mailauth/releases/latest/download/mailauth.pkg)
-    - [Apple silicon](https://github.com/postalsys/mailauth/releases/latest/download/mailauth-arm.pkg)
+- **macOS (Apple silicon):**
+    - [Download mailauth-arm.pkg](https://github.com/postalsys/mailauth/releases/latest/download/mailauth-arm.pkg)
 - **Linux:**
     - [Download mailauth.tar.gz](https://github.com/postalsys/mailauth/releases/latest/download/mailauth.tar.gz)
 - **Windows:**
