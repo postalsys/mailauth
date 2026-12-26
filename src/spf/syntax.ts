@@ -25,7 +25,9 @@ const MACRO_LETTERS = 'slodiphcrtv';
 const EXP_ONLY_LETTERS = 'crt';
 
 // toplabel = ( *alphanum ALPHA *alphanum ) / ( 1*alphanum "-" *( alphanum / "-" ) alphanum )
-const TOPLABEL = /^(?:[a-z0-9]*[a-z][a-z0-9]*|[a-z0-9]+-[a-z0-9-]*[a-z0-9])$/i;
+// that is letters, digits and inner hyphens, but not only digits. Checked in two steps, as a single
+// expression has to try every letter of a long invalid label as the required ALPHA
+const isTopLabel = (label: string): boolean => /^[a-z0-9-]+$/i.test(label) && !/^-|-$|^[0-9]+$/.test(label);
 
 // name = ALPHA *( ALPHA / DIGIT / "-" / "_" / "." ) (RFC 7208 section 4.6.1)
 const MODIFIER_NAME = /^[a-z][a-z0-9\-_.]*$/i;
@@ -119,7 +121,7 @@ const isValidTargetName = (name: unknown): boolean => {
             return false;
         }
     }
-    return TOPLABEL.test(labels[labels.length - 1]);
+    return isTopLabel(labels[labels.length - 1]);
 };
 
 const syntaxError = (message: string): SPFSyntaxError => {
@@ -227,7 +229,7 @@ const validateDomainSpec = (input: string): void => {
     // the domain-spec ends with literal text, so it must end with "." toplabel [ "." ]
     let literal = last.literal!.replace(/\.$/, '');
     let dotPos = literal.lastIndexOf('.');
-    if (dotPos < 0 || !TOPLABEL.test(literal.substring(dotPos + 1))) {
+    if (dotPos < 0 || !isTopLabel(literal.substring(dotPos + 1))) {
         throw syntaxError(`Invalid domain-spec "${input}"`);
     }
 };

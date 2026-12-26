@@ -14,6 +14,38 @@ const urlEscape = (value: string): string =>
         })
         .join('');
 
+// RFC 7208 section 7.1: the macro-expands that stand for a fixed string
+const ESCAPES: Record<string, string> = { '%%': '%', '%_': ' ', '%-': '%20' };
+
+// delimiter = "." / "-" / "+" / "," / "/" / "_" / "="
+const DELIMITERS = ['.', '-', '+', ',', '/', '_', '='];
+
+// Applies what follows the letter of a macro: transformers = *DIGIT [ "r" ], then *delimiter. ABNF
+// literals are case-insensitive, so "R" is the same as "r"
+const transform = (value: string, spec: string): string => {
+    let [, digits, reverse, rest] = spec.match(/^([0-9]*)(r?)(.*)$/is)!;
+    let nr = Number(digits);
+    // the default delimiter is the dot
+    let delimiters = DELIMITERS.filter(char => rest.includes(char)).join('') || '.';
+
+    if (!reverse && !nr && delimiters === '.') {
+        return value;
+    }
+
+    // every delimiter is escaped, an unescaped "-" between two others would make a range
+    // in the character class, such as "+-." that also matches ","
+    let parts = value.split(new RegExp(`[${delimiters.replace(/./g, '\\$&')}]`));
+    if (reverse) {
+        parts.reverse();
+    }
+    if (nr) {
+        parts = parts.slice(-nr);
+    }
+
+    // no matter the expansion delimiter, values are joined with dots
+    return parts.join('.');
+};
+
 /**
  * Renders macro into an output string.
  * @param {String} input Macro to evaluate
@@ -25,13 +57,18 @@ const urlEscape = (value: string): string =>
  * @param {String} [values.domain] Domain currently being evaluated by check_host(), changes on include/redirect recursion (RFC 7208 sections 5.2, 6.1)
  * @param {String} [values.p] Validated domain name of the client IP (RFC 7208 section 7.3), "unknown" if not set
  * @param {Object} [values.addr] `values.ip` parsed with parseIp(), if the caller already has it
+ * @param {Object} [options]
+ * @param {Boolean} [options.lowercase] If true, lower case the literal parts. The macros are left as
+ *        they are, an uppercase macro letter means URL escaping
  */
-const macro = (input: string | null | undefined, values?: MacroValues | null): string => {
+const macro = (input: string | null | undefined, values?: MacroValues | null, options?: { lowercase?: boolean | undefined }): string => {
     input = (input || '').toString();
+
+    let literal = (text: string): string => (options?.lowercase ? text.toLowerCase() : text);
 
     if (input.indexOf('%') < 0) {
         // nothing to expand
-        return input;
+        return literal(input);
     }
 
     let { sender, ip, helo, mta, domain, p, addr } = values || {};
@@ -49,33 +86,11 @@ const macro = (input: string | null | undefined, values?: MacroValues | null): s
     let parsedIp = addr || parseIp(ip);
     let vStr = parsedIp ? (parsedIp.kind() === 'ipv4' ? 'in-addr' : 'ip6') : '';
 
-    return input.replace(/%%|%_|%-|%\{([^}]+)\}|%/gi, (m: string, c: string) => {
-        if (m === '%') {
-            // Lone % found
-            let err: SPFError = new Error('Syntax error on parsing macro');
-            err.spfResult = { error: 'permerror', text: `Unexpected % in macro` };
-            throw err;
-        }
-
-        if (m === '%%') {
-            return '%';
-        }
-
-        if (m === '%_') {
-            return ' ';
-        }
-
-        if (m === '%-') {
-            return '%20';
-        }
-
+    let expand = (body: string): string => {
         // macro letters
-        let curval: string | string[] = '';
-        let chars = c.split('');
-        // c is the non-empty macro body of %{...}, the other matches were handled above
-        let macroChar = chars.shift()!;
-
-        let delimiters = '';
+        let curval = '';
+        // the macro body of %{...} is never empty
+        let macroChar = body.charAt(0);
 
         switch (macroChar.toLowerCase()) {
             case 's':
@@ -148,58 +163,7 @@ const macro = (input: string | null | undefined, values?: MacroValues | null): s
             }
         }
 
-        let nr: string | number = '';
-        let reversed = false;
-
-        // find the nr transformer
-        while (chars.length) {
-            let char = chars[0];
-            if (char >= '0' && char <= '9') {
-                chars.shift();
-                nr += char;
-            } else {
-                break;
-            }
-        }
-
-        if (nr) {
-            nr = parseInt(nr, 10);
-        }
-
-        // find the reverse transformer, ABNF literals are case-insensitive, so "R" is the same as "r"
-        if (chars.length && chars[0].toLowerCase() === 'r') {
-            chars.shift();
-            reversed = true;
-        }
-
-        // find the delimiter chars
-        for (let char of chars) {
-            // ABNF
-            // delimiter        = "." / "-" / "+" / "," / "/" / "_" / "="
-            if (['.', '-', '+', ',', '/', '_', '='].includes(char) && delimiters.indexOf(char) < 0) {
-                delimiters += char;
-            }
-        }
-        // default delimiter is the dot
-        delimiters = delimiters || '.';
-
-        if (reversed || nr || delimiters !== '.') {
-            // every delimiter is escaped, an unescaped "-" between two others would make a range
-            // in the character class, such as "+-." that also matches ","
-            curval = curval.split(new RegExp(`[${delimiters.replace(/./g, '\\$&')}]`));
-
-            if (reversed) {
-                curval = curval.reverse();
-            }
-
-            // a non-empty nr was converted to a number above
-            if (nr && (nr as number) > 0) {
-                curval = curval.slice(-(nr as number));
-            }
-
-            // no matter the expansion delimiter, values are joined with dots
-            curval = curval.join('.');
-        }
+        curval = transform(curval, body.slice(1));
 
         // uppercase macros expand exactly as their lowercase equivalents, and are then URL escaped (RFC 7208 section 7.3)
         if (macroChar !== macroChar.toLowerCase()) {
@@ -207,7 +171,28 @@ const macro = (input: string | null | undefined, values?: MacroValues | null): s
         }
 
         return curval;
-    });
+    };
+
+    // matchAll() is lazy, so the first syntax error ends the scan. Finding all the matches first
+    // would look for the end of every unclosed "%{" in the rest of the input
+    let output = '';
+    let pos = 0;
+    for (let match of input.matchAll(/%%|%_|%-|%\{([^}]+)\}|%/g)) {
+        let token = match[0];
+        output += literal(input.slice(pos, match.index));
+        pos = match.index + token.length;
+
+        if (token === '%') {
+            // Lone % found
+            let err: SPFError = new Error('Syntax error on parsing macro');
+            err.spfResult = { error: 'permerror', text: `Unexpected % in macro` };
+            throw err;
+        }
+
+        output += ESCAPES[token] ?? expand(match[1]);
+    }
+
+    return output + literal(input.slice(pos));
 };
 
 export default macro;

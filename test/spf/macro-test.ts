@@ -39,6 +39,13 @@ describe('SPF Macro Tests', () => {
         );
     });
 
+    it('Should lower case only the literal parts', async () => {
+        let values = { sender: 'Strong-Bad@Example.com' };
+        expect(macro('MAIL.%{l}.%%A%_B%-C.%{L}.Example.ORG', values, { lowercase: true })).to.equal('mail.Strong-Bad.%a b%20c.Strong-Bad.example.org');
+        expect(macro('MAIL.Example.ORG', values, { lowercase: true })).to.equal('mail.example.org');
+        expect(macro('MAIL.%{l}', values)).to.equal('MAIL.Strong-Bad');
+    });
+
     it('Should expand %{d} using the currently evaluated domain, not the sender domain', async () => {
         let sender = 'strong-bad@email.example.com';
         let domain = 'included.example.net';

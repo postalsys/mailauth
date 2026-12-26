@@ -423,12 +423,7 @@ const spfVerify = async (domain: string, opts?: SPFVerifyOptions): Promise<SPFVe
             ? await withPtr(options.ptrResolver || resolver, options.ptrResolver || createSubResolver({ ignoreVoid: true }))
             : macroValues;
 
-        if (options.lowercase) {
-            // lower case the literal parts only, an uppercase macro letter means URL escaping
-            spec = spec.replace(/%\{[^}]*\}|%[%_-]|[^%]+|%/g, part => (part.charAt(0) === '%' ? part : part.toLowerCase()));
-        }
-
-        let name = toALabel(macro(spec, values).replace(/\.$/, ''));
+        let name = toALabel(macro(spec, values, { lowercase: options.lowercase }).replace(/\.$/, ''));
 
         // names longer than 253 characters are truncated from the left (RFC 7208 section 7.3)
         name = normalizeTargetName(name);
@@ -538,7 +533,7 @@ const spfVerify = async (domain: string, opts?: SPFVerifyOptions): Promise<SPFVe
                     if (!value && (modifier === 'redirect' || modifier === 'exp')) {
                         // an unknown modifier may have an empty value (RFC 7208 section 6)
                         throw permError(`Empty modifier value for ${modifier}`);
-                    } else if (modifier === 'redirect' && !/^([\x21-\x2D\x2f-\x7e]+\.)+[a-z]+[a-z\-0-9]*$/i.test(value)) {
+                    } else if (modifier === 'redirect' && !/^([\x21-\x2D\x2f-\x7e]+\.)+[a-z][a-z\-0-9]*$/i.test(value)) {
                         throw permError(`Invalid redirect target ${value}`);
                     }
                 }
