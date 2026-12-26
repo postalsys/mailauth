@@ -288,7 +288,9 @@ class DkimVerifier extends MessageParser {
             let returnPath = addressparser(this.options.sender);
             this.envelopeFrom = returnPath.length && returnPath[0].address ? returnPath[0].address : false;
         } else {
-            let returnPathHeader: HeaderRow | string | undefined = headers.parsed.filter(h => h.key === 'return-path').pop();
+            // header fields are prepended in transit, so the topmost Return-Path is the newest one.
+            // Any other was in the message before, and its author can have written it
+            let returnPathHeader: HeaderRow | string | undefined = headers.parsed.find(h => h.key === 'return-path');
             if (returnPathHeader) {
                 returnPathHeader = returnPathHeader.line.toString();
                 let splitterPos = returnPathHeader.indexOf(':');

@@ -89,7 +89,7 @@ await authenticate(message [, options])
 
 - **message**: A `String`, `Buffer`, or `Readable` stream representing the email message.
 - **options** (optional):
-    - **sender** (`string`): Email address from the MAIL FROM command. Defaults to the `Return-Path` header if not set.
+    - **sender** (`string`): Email address from the MAIL FROM command. Defaults to the newest (topmost) `Return-Path` header if not set.
     - **ip** (`string`): IP address of the remote client that sent the message.
     - **helo** (`string`): Hostname from the HELO/EHLO command.
     - **trustReceived** (`boolean`): If `true`, parses `ip` and `helo` from the latest `Received` header if not provided. The IP address is the connecting address from the TCP-info comment of the `from` clause (RFC 5321 section 4.4), never an address literal the client sent in its HELO. The HELO name is the `from` value, or the `helo=` value that Exim writes into the comment, and is only taken when neither `ip` nor `helo` was provided. Postfix, Sendmail, Exim (including its `from [ip] (helo=...)` form) and similar formats are understood. If the header can not be read without guessing, for example when the HELO name holds parentheses, quotes, a `;`, an address literal in a comment or a `by` keyword that make the `from` clause ambiguous, no IP address is taken from it. Defaults to `false`.
@@ -310,7 +310,7 @@ const result = await dkimVerify(message [, options]);
     - **resolver** (`async function`): Custom DNS resolver function. Defaults to `dns.promises.resolve`. A U-label signing domain is converted to A-labels before it is looked up (RFC 8616).
     - **minBitLength** (`number`): Minimum allowed bits for RSA public keys. Defaults to `1024`. A shorter key gives `dkim=policy` with `policy.dkim-rules=weak-key`.
     - **rejectRsaSha1** (`boolean`): If `true`, an rsa-sha1 signature gives `dkim=policy` with `policy.dkim-rules=weak-algorithm`, as in strict mode, while every other check keeps the lenient default. Signing is not affected. Defaults to `false`, and `strict` implies it.
-    - **sender** (`string`): Envelope sender. Defaults to the `Return-Path` header.
+    - **sender** (`string`): Envelope sender. Defaults to the newest (topmost) `Return-Path` header.
     - **curTime** (`Date`): The time to check `t=` and `x=` against. Defaults to now.
     - **strict** (`boolean`): If `true`, follows RFC 6376, RFC 8301 and RFC 8463 exactly. Defaults to `false`. See [Strict mode](#strict-mode).
     - **maxSignatures** (`number`): How many DKIM-Signature fields are verified, counted from the top of the header, which is where the newest signatures are. Defaults to `20`. Every verified signature keeps a canonicalized copy of the header fields it signs and may need a key lookup, and a message can carry any number of signatures, so the limit bounds the memory and DNS queries one message can cost. The fields past the limit are not parsed or verified, and add a single result with `status.result` `neutral` and `status.comment` `too many signatures, N not verified`. The newest ARC-Message-Signature is always verified and does not count. A value that is not a whole number of at least 1 is ignored.
