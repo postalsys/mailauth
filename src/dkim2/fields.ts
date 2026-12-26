@@ -481,9 +481,10 @@ const blankSignatureValues = (value: string): string =>
                 .split(/([,|])/)
                 .map(sigSet => {
                     // selector:sig-name:value, only the value is emptied. Anything else is a
-                    // separator, or a syntax error that is reported anyway, and is left as it is
+                    // separator, or a syntax error that is reported anyway, and is left as it is.
+                    // So is a value with a line break that was not a fold, it must not verify
                     let parts = sigSet.split(':');
-                    return parts.length === 3 ? `${parts[0]}:${parts[1]}:` : sigSet;
+                    return parts.length === 3 && !parts[2].includes('\n') ? `${parts[0]}:${parts[1]}:` : sigSet;
                 });
             return `${segment.substring(0, eqPos + 1)}${sigSets.join('')}`;
         })
@@ -498,7 +499,10 @@ const blankSignatureValues = (value: string): string =>
  * @returns {Buffer} Canonicalized line, ending with CRLF
  */
 const canonicalSignatureField = (line: Buffer | string, blank?: boolean): Buffer => {
-    let str = toLineBytes(line).toString('binary').replace(WSP_ALL, '');
+    // a line break that is not a fold is not WSP, it stays and breaks the signature
+    let str = formatRelaxedLine(line)
+        .toString('binary')
+        .replace(/[ \t]+/g, '');
     let colonPos = str.indexOf(':');
     let name = str.substring(0, colonPos).toLowerCase();
     let value = str.substring(colonPos + 1);

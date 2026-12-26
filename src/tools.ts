@@ -295,10 +295,11 @@ const FIELD_START = /^[\x21-\x39\x3b-\x7e]+[ \t\r\n]*:/;
 // some mail readers append whitespace-looking lines to the value above them. Asking what
 // a field looks like instead of what whitespace looks like
 // covers every spelling of it, including the multi-byte ones a leading byte test misses,
-// such as UTF-8 NBSP (C2 A0) and the ideographic space (E3 80 80). Appending a line can
-// only add bytes to a signed value, so it can only ever turn a pass into a fail; reading
-// the line the other way round is what cannot be undone. formatRelaxedLine is not lenient
-// in the same way, what a signature covers is RFC 6376 section 3.4.2 alone
+// such as UTF-8 NBSP (C2 A0) and the ideographic space (E3 80 80). Appending a line must
+// only ever turn a pass into a fail; reading the line the other way round is what cannot be
+// undone. The appended line may also be the second half of a signed line that was broken in
+// two, so formatRelaxedLine is not lenient in the same way: it keeps a line break that is not
+// a fold (see UNFOLD), and the signature does not match
 const startsField = (line: string, next: string | undefined): boolean =>
     // only the start of a line decides this, and a fold can push the colon no further
     // than onto the line after the name
@@ -1161,14 +1162,22 @@ const formatAuthHeaderRow = (method: string, status?: AuthHeaderRowStatus | null
     return parts.join(' ');
 };
 
-// RFC 6376 section 3.4.2. Only SP and HTAB are whitespace here: the line is a
-// 'binary' string, so a byte such as 0xA0 (the second byte of a UTF-8
-// non-breaking space) must not be collapsed or trimmed
+// The line breaks that unfolding removes: only one that is directly followed by WSP is a fold
+// (RFC 5322 section 2.2.3). Any other ends the header field for many parsers, so it has to stay
+// in the hashed bytes, or a signed line could be broken in two without breaking the signature
+const UNFOLD = /\r?\n(?=[ \t])/g;
+
+// a line break that is not a fold
+const BROKEN_LINE = /\n(?![ \t])/;
+
 // The bytes of a header line for canonicalization. A string is a header line built here, and it
 // is written out as UTF-8, so it is hashed as the same UTF-8 bytes. A Buffer holds the bytes of
 // the message as they are
 const toLineBytes = (line: Buffer | string): Buffer => (typeof line === 'string' ? Buffer.from(line) : line);
 
+// RFC 6376 section 3.4.2. Only SP and HTAB are whitespace here: the line is a
+// 'binary' string, so a byte such as 0xA0 (the second byte of a UTF-8
+// non-breaking space) must not be collapsed or trimmed
 const formatRelaxedLine = (line: Buffer | string | null | undefined, suffix?: string | null): Buffer => {
     let result =
         // a missing line is nothing to canonicalize. Optional chaining would resolve the
@@ -1176,8 +1185,7 @@ const formatRelaxedLine = (line: Buffer | string | null | undefined, suffix?: st
         // 9 byte string "undefined" as if it were a header
         (toLineBytes(line as Buffer | string) || Buffer.alloc(0))
             .toString('binary')
-            // unfold
-            .replace(/\r?\n/g, '')
+            .replace(UNFOLD, '')
             // key to lowercase, trim around :
             .replace(/^([^:]*):[ \t]*/, (m: string, k: string) => trimChars(lowerCaseASCII(k), ' \t') + ':')
             // single WSP
@@ -1213,7 +1221,11 @@ const stripSignatureValue = (line: Buffer, strict?: boolean): Buffer => {
         }
         let name = Buffer.from(segments[i].substring(0, eqPos), 'binary').toString().replace(/\s+/g, ' ').trim();
         if ((strict ? name : name.toLowerCase()) === 'b') {
-            segments[i] = segments[i].substring(0, eqPos + 1);
+            // a value with a line break that is not a fold is not emptied, so that it can not
+            // verify: nothing else would notice a line of the signature that was broken in two
+            if (!BROKEN_LINE.test(segments[i])) {
+                segments[i] = segments[i].substring(0, eqPos + 1);
+            }
             break;
         }
     }
