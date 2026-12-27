@@ -1,5 +1,14 @@
 # Changelog
 
+## [8.2.5](https://github.com/postalsys/mailauth/compare/v8.2.4...v8.2.5) (2026-12-27)
+
+
+### Bug Fixes
+
+* convert only labels that fit into a domain name to A-labels ([83a5d2b](https://github.com/postalsys/mailauth/commit/83a5d2b59e5a1914dffcffea8055e1a7e0dbc24d))
+* stop shipping a binary for Intel Macs ([b914d4a](https://github.com/postalsys/mailauth/commit/b914d4a11e6435549fde9f854e6e09528b3253e7))
+* update nodemailer to 11.4.1 ([a210a29](https://github.com/postalsys/mailauth/commit/a210a294f524def48556733484635e9bfbe9ca28))
+
 ## [8.2.4](https://github.com/postalsys/mailauth/compare/v8.2.3...v8.2.4) (2026-12-26)
 
 
