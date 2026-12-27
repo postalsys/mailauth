@@ -192,6 +192,12 @@ const TLDTS_OPTS = {
 const NON_ASCII = /[^\x00-\x7f]/;
 const lowerCaseASCII = (str: string): string => (NON_ASCII.test(str) ? str.replace(/[A-Z]/g, c => c.toLowerCase()) : str.toLowerCase());
 
+// An A-label has at most 63 octets, so its U-label has at most 59 characters in NFC, and at most
+// four characters compose into one of these. Anything longer than that is no label. It is not
+// normalized, as normalize() sorts a run of combining marks in quadratic time, and the domains
+// of a received message come from its sender
+const MAX_U_LABEL_LENGTH = 4 * 59;
+
 /**
  * Converts the U-labels of a domain name to A-labels (RFC 5890 section 2.3.2.1). Only the
  * labels that have non-ASCII characters in them are touched: they are normalized to NFC and
@@ -212,7 +218,7 @@ const toALabel = (domain: StringLike): string => {
     return domain
         .split('.')
         .map(label => {
-            if (!NON_ASCII.test(label)) {
+            if (!NON_ASCII.test(label) || label.length > MAX_U_LABEL_LENGTH) {
                 return label;
             }
             try {
