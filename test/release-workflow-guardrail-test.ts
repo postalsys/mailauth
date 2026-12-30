@@ -103,6 +103,14 @@ test('release signing workflow', async t => {
             assert.doesNotMatch(read(file), /npm (install|i) (-g|--global)|PKG_VERSION/, file);
         }
     });
+
+    await t.test('the binaries hold the versions of package-lock.json', () => {
+        const { scripts } = JSON.parse(read('package.json'));
+        assert.match(scripts['build-source'], /npm ci --omit=dev --ignore-scripts$/);
+        for (const name of ['build-source', 'build-dist', 'build-dist-fast']) {
+            assert.doesNotMatch(scripts[name], /package-lock\.json|npm (install|i)\b/, name);
+        }
+    });
 });
 
 const hasBash = process.platform !== 'win32' && spawnSync('bash', ['-c', 'true']).status === 0;
